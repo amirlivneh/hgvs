@@ -154,9 +154,14 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
 
     def test_map_of_ins_at_exon_junction_keeps_intron(self):
         intron = self.vm.hdp.get_seq("NC_000017.10", 29562790, 29562935)
+        long_ins = "C" * (2 * len(intron) + 1)
         cases = [
             ("NM_000267.3:c.3870_3871insCCC", "NC_000017.10:g.29562790_29562791insCCC"),
             ("NM_000535.5:n.890_891insAAATA", "NC_000007.13:g.6036956_6036957insTATTT"),
+            (
+                f"NM_000267.3:c.3870_3871ins{long_ins}",
+                f"NC_000017.10:g.29562790_29562791ins{long_ins}",
+            ),
             # NCBI names a duplication that spans the intron in this way.
             (
                 f"NM_000267.3:c.3870_3871ins{intron}C{intron}",

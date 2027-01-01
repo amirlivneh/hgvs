@@ -681,8 +681,7 @@ class VariantMapper:
             raise NotImplementedError(msg)
         return edit_out
 
-    @staticmethod
-    def _adjust_split_insertion(mapper, pos_g, edit_g):
+    def _adjust_split_insertion(self, mapper, pos_g, edit_g):
         """Update pos_g and edit_g (in-place) for a transcript insertion whose flanking
         bases are not adjacent on the genome.
 
@@ -691,9 +690,8 @@ class VariantMapper:
         the end of their exon.
 
         Otherwise, the genomic bases in between are missing from the transcript, and the
-        inserted sequence replaces them. An inserted sequence that is longer than twice the
-        intron also replaces the intron, because it can start and end with the intron. NCBI
-        names a duplication that spans an intron in this way.
+        inserted sequence replaces them. The inserted sequence also replaces an intron that
+        it starts and ends with. NCBI names a duplication that spans an intron in this way.
         """
         ref_pos = mapper.cigarmapper.ref_pos
         start = pos_g.start.base - mapper.gc_offset
@@ -701,7 +699,7 @@ class VariantMapper:
         if any(
             op == "N" and start <= ref_pos[i] < end
             for i, op in enumerate(mapper.cigarmapper.cigar_op)
-        ) and len(edit_g.alt) <= 2 * (end - start - 1):
+        ) and not self._insertion_spans_gap(mapper.alt_ac, pos_g, edit_g.alt):
             if mapper.strand == 1:
                 pos_g.end.base = pos_g.start.base + 1
             else:
@@ -710,6 +708,15 @@ class VariantMapper:
             pos_g.start.base += 1
             pos_g.end.base -= 1
             edit_g.ref = ""
+
+    def _insertion_spans_gap(self, alt_ac, pos_g, alt):
+        """Return True if alt starts and ends with the genomic bases between the flanking
+        bases of pos_g, with at least one base in between."""
+        gap_len = pos_g.end - pos_g.start - 1
+        if len(alt) <= 2 * gap_len:
+            return False
+        gap = self.hdp.get_seq(alt_ac, pos_g.start.base, pos_g.end.base - 1)
+        return alt.startswith(gap) and alt.endswith(gap)
 
     def _get_altered_sequence(self, strand, interval, var):
         seq = list(self.hdp.get_seq(var.ac, interval.start.base - 1, interval.end.base))
